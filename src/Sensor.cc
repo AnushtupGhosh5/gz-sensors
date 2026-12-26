@@ -182,18 +182,15 @@ bool Sensor::Implementation::PopulateFromSDF(const sdf::Sensor &_sdf)
   if (this->frameId.empty())
   {
     sdf::ElementPtr element = _sdf.Element();
-    if (element)
+    if (element && element->HasElement("gz_frame_id"))
     {
-      if (element->HasElement("gz_frame_id"))
-      {
-        gzwarn << "//sensor/gz_frame_id is deprecated. "
-               << "Please use //sensor/frame_id instead. " << std::endl;
-        this->frameId = element->Get<std::string>("gz_frame_id");
-      }
-      else
-      {
-        this->frameId = this->name;
-      }
+      gzwarn << "//sensor/gz_frame_id is deprecated. "
+             << "Please use //sensor/frame_id instead. " << std::endl;
+      this->frameId = element->Get<std::string>("gz_frame_id");
+    }
+    else
+    {
+      this->frameId = this->name;
     }
   }
 

@@ -427,12 +427,39 @@ TEST(Sensor_TEST, FrameIdFromSdf)
   // Remove when gz-sensors is updated to use sdformat16
   {
     TestSensor testSensor;
+    loadSensorWithSdfParam(testSensor,
+                           "<gz_frame_id>legacy_frame_id</gz_frame_id>");
+    EXPECT_EQ("legacy_frame_id", testSensor.FrameId());
+  }
+  {
+    TestSensor testSensor;
     loadSensorWithSdfParam(testSensor, R"(
       <frame_id>custom_frame_id</frame_id>
       <gz_frame_id>other_custom_frame_id</gz_frame_id>)");
     EXPECT_EQ("custom_frame_id", testSensor.FrameId());
   }
 }
+
+//////////////////////////////////////////////////
+TEST(Sensor_TEST, FrameIdFromProgrammaticSdf)
+{
+  sdf::Sensor sdfSensor;
+  sdfSensor.SetType(sdf::SensorType::IMU);
+  sdfSensor.SetName("imu");
+  ASSERT_EQ(nullptr, sdfSensor.Element());
+
+  {
+    TestSensor sensor;
+    ASSERT_TRUE(sensor.Load(sdfSensor));
+    EXPECT_EQ("imu", sensor.FrameId());
+  }
+
+  sdfSensor.SetFrameId("imu_link");
+  TestSensor sensor;
+  ASSERT_TRUE(sensor.Load(sdfSensor));
+  EXPECT_EQ("imu_link", sensor.FrameId());
+}
+
 //////////////////////////////////////////////////
 TEST_F(SensorUpdate, NextDataUpdateTime)
 {
