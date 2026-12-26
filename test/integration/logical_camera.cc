@@ -127,6 +127,39 @@ TEST_F(LogicalCameraSensorTest, CreateLogicalCamera)
 }
 
 /////////////////////////////////////////////////
+TEST_F(LogicalCameraSensorTest, CreateFromSensorDom)
+{
+  const auto elem = LogicalCameraToSdf("dom_camera", gz::math::Pose3d::Zero,
+      30.0, "/logical/original", 0.5, 5.0, 1.0, 1.5, true, false);
+  ASSERT_NE(nullptr, elem);
+
+  sdf::Sensor dom;
+  ASSERT_TRUE(dom.Load(elem).empty());
+  dom.SetTopic("/logical/updated");
+
+  gz::sensors::SensorFactory sf;
+  auto sensor = sf.CreateSensor<gz::sensors::LogicalCameraSensor>(dom);
+  ASSERT_NE(nullptr, sensor);
+  EXPECT_EQ("/logical/updated", sensor->Topic());
+  EXPECT_DOUBLE_EQ(0.5, sensor->Near());
+  EXPECT_DOUBLE_EQ(5.0, sensor->Far());
+  EXPECT_DOUBLE_EQ(1.0, sensor->HorizontalFOV().Radian());
+  EXPECT_DOUBLE_EQ(1.5, sensor->AspectRatio());
+
+  sensor->SetModelPoses({{"box", gz::math::Pose3d(2, 0, 0, 0, 0, 0)}});
+  ASSERT_TRUE(sensor->Update(std::chrono::milliseconds(1)));
+  const auto image = sensor->Image();
+  ASSERT_EQ(1, image.model_size());
+  EXPECT_EQ("box", image.model(0).name());
+
+  // A sensor constructed without a parsed element has no frustum parameters.
+  sdf::Sensor noFrustum;
+  noFrustum.SetType(sdf::SensorType::LOGICAL_CAMERA);
+  EXPECT_EQ(nullptr, sf.CreateSensor<gz::sensors::LogicalCameraSensor>(
+      noFrustum));
+}
+
+/////////////////////////////////////////////////
 /// \brief Test detecting one box
 TEST_F(LogicalCameraSensorTest, DetectBox)
 {

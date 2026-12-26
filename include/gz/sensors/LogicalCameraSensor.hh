@@ -54,6 +54,11 @@ namespace gz
       /// \brief destructor
       public: virtual ~LogicalCameraSensor();
 
+      /// \brief Load the sensor from a parsed SDF DOM object.
+      /// \param[in] _sdf SDF sensor with a logical_camera element.
+      /// \return True if loading was successful.
+      public: virtual bool Load(const sdf::Sensor &_sdf) override;
+
       /// \brief Load the sensor with SDF parameters.
       /// \param[in] _sdf SDF Sensor parameters.
       /// \return true if loading was successful

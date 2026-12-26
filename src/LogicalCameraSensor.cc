@@ -84,19 +84,24 @@ bool LogicalCameraSensor::Init()
 //////////////////////////////////////////////////
 bool LogicalCameraSensor::Load(sdf::ElementPtr _sdf)
 {
+  // Sensor::Load saves the element and dispatches to the DOM overload.
+  return _sdf && Sensor::Load(_sdf);
+}
+
+//////////////////////////////////////////////////
+bool LogicalCameraSensor::Load(const sdf::Sensor &_sdf)
+{
   std::lock_guard<std::mutex> lock(this->dataPtr->mutex);
 
-  sdf::ElementPtr cameraSdf;
-  if (_sdf->GetName() == "sensor")
+  // SDFormat stores logical camera parameters in the original element.
+  const auto elem = _sdf.Element();
+  if (_sdf.Type() != sdf::SensorType::LOGICAL_CAMERA || !elem ||
+      !elem->HasElement("logical_camera"))
   {
-    if (!_sdf->HasElement("logical_camera"))
-    {
-      gzerr << "<sensor><camera> SDF element not found while attempting to "
-        << "load a LogicalCameraSensor\n";
-      return false;
-    }
-    cameraSdf = _sdf->GetElement("logical_camera");
+    gzerr << "Expected a sensor with a <logical_camera> element.\n";
+    return false;
   }
+  const auto cameraSdf = elem->GetElement("logical_camera");
 
   // These values are required in SDF, so no need to check for their
   // existence.
