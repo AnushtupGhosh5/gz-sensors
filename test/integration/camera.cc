@@ -1076,5 +1076,58 @@ TEST_P(CameraSensorTest, CustomCameraInfoTopic)
   CustomCameraInfoTopic(GetParam());
 }
 
+//////////////////////////////////////////////////
+TEST_P(CameraSensorTest, CameraInfoAfterSceneChange)
+{
+  auto *engine = gz::rendering::engine(GetParam());
+  if (!engine)
+    GTEST_SKIP() << "Engine '" << GetParam() << "' is not supported";
+
+  sdf::Camera cameraSdf;
+  cameraSdf.SetLensProjectionFx(250.0);
+  cameraSdf.SetLensProjectionTx(3.0);
+  sdf::Sensor sensorSdf;
+  sensorSdf.SetName("scene_change_camera");
+  sensorSdf.SetType(sdf::SensorType::CAMERA);
+  sensorSdf.SetTopic("/scene_change/image");
+  sensorSdf.SetFrameId("camera_optical_frame");
+  sensorSdf.SetCameraSensor(cameraSdf);
+
+  gz::sensors::Manager mgr;
+  auto *sensor = mgr.CreateSensor<gz::sensors::CameraSensor>(sensorSdf);
+  ASSERT_NE(nullptr, sensor);
+
+  auto first = engine->CreateScene("first_scene");
+  sensor->SetScene(first);
+  WaitForMessageTestHelper<gz::msgs::CameraInfo> helper(sensor->InfoTopic());
+  ASSERT_TRUE(sensor->HasInfoConnections());
+  mgr.RunOnce(std::chrono::seconds(0), true);
+  ASSERT_TRUE(helper.WaitForMessage(std::chrono::seconds(5))) << helper;
+  const auto original = helper.Message();
+  ASSERT_EQ(12, original.projection().p_size());
+  EXPECT_DOUBLE_EQ(3.0, original.projection().p(3));
+
+  sensor->SetBaseline(0.2);
+  auto second = engine->CreateScene("second_scene");
+  sensor->SetScene(second);
+  mgr.RunOnce(std::chrono::seconds(1), true);
+  ASSERT_TRUE(helper.WaitForMessage(std::chrono::seconds(5))) << helper;
+  const auto info = helper.Message();
+  EXPECT_EQ(5, info.distortion().k_size());
+  EXPECT_EQ(9, info.intrinsics().k_size());
+  EXPECT_EQ(9, info.rectification_matrix_size());
+  ASSERT_EQ(12, info.projection().p_size());
+  EXPECT_DOUBLE_EQ(-50.0, info.projection().p(3));
+  ASSERT_EQ(1, info.header().data_size());
+  EXPECT_EQ("frame_id", info.header().data(0).key());
+  ASSERT_EQ(1, info.header().data(0).value_size());
+  EXPECT_EQ("camera_optical_frame", info.header().data(0).value(0));
+
+  mgr.Remove(sensor->Id());
+  engine->DestroyScene(first);
+  engine->DestroyScene(second);
+  gz::rendering::unloadEngine(engine->Name());
+}
+
 INSTANTIATE_TEST_SUITE_P(CameraSensor, CameraSensorTest,
     RENDER_ENGINE_VALUES, gz::rendering::PrintToStringParam());

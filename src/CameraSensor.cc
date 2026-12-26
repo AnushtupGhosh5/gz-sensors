@@ -124,6 +124,9 @@ class gz::sensors::CameraSensor::Implementation
   /// \brief Baseline for stereo cameras.
   public: double baseline{0.0};
 
+  /// \brief Whether SetBaseline should override the translation from SDF.
+  public: bool baselineSet{false};
+
   /// \brief Flag to indicate if sensor is generating data
   public: bool generatingData = false;
 };
@@ -679,6 +682,9 @@ void CameraSensor::PublishInfo(
 //////////////////////////////////////////////////
 void CameraSensor::PopulateInfo(const sdf::Camera *_cameraSdf)
 {
+  // A scene change recreates the rendering camera and its calibration.
+  this->dataPtr->infoMsg.Clear();
+
   unsigned int width = _cameraSdf->ImageWidth();
   unsigned int height = _cameraSdf->ImageHeight();
 
@@ -713,7 +719,9 @@ void CameraSensor::PopulateInfo(const sdf::Camera *_cameraSdf)
   proj->add_p(_cameraSdf->LensProjectionFx());
   proj->add_p(0.0);
   proj->add_p(_cameraSdf->LensProjectionCx());
-  proj->add_p(_cameraSdf->LensProjectionTx());
+  proj->add_p(this->dataPtr->baselineSet ?
+      -_cameraSdf->LensProjectionFx() * this->dataPtr->baseline :
+      _cameraSdf->LensProjectionTx());
 
   proj->add_p(0.0);
   proj->add_p(_cameraSdf->LensProjectionFy());
@@ -762,6 +770,7 @@ void CameraSensor::SetInfoDistortion(
 void CameraSensor::SetBaseline(double _baseline)
 {
   this->dataPtr->baseline = _baseline;
+  this->dataPtr->baselineSet = true;
 
   // Also update message
   if (this->dataPtr->infoMsg.has_projection() &&
